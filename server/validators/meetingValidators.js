@@ -8,6 +8,7 @@ export const createMeetingSchema = z.object({
     .date()
     .refine((date) => !Number.isNaN(date.getTime()), 'Valid scheduledAt date is required'),
   agenda: z.string().trim().max(2000).optional().default(''),
+  organizerId: z.string().regex(objectIdRegex, 'Invalid organizerId').optional(),
   participants: z
     .array(z.string().regex(objectIdRegex, 'Invalid participant ID'))
     .default([]),

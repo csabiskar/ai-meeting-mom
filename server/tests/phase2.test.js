@@ -21,6 +21,7 @@ let participant1Token;
 let participant2Token;
 
 let organizerUser;
+let organizer2User;
 let participant1User;
 let participant2User;
 
@@ -87,6 +88,7 @@ describe('Phase 2: Meetings REST API & Membership RBAC', () => {
     });
     const org2Auth = await loginAs('organizer2@hrms.local', 'Password@123');
     organizer2Token = org2Auth.token;
+    organizer2User = org2Auth.user;
 
     const p2Create = await request('/api/users', {
       method: 'POST',
@@ -109,7 +111,7 @@ describe('Phase 2: Meetings REST API & Membership RBAC', () => {
     if (mongod) await mongod.stop();
   });
 
-  it('allows only organizer to create meetings (201), returning 403 for admin and participant', async () => {
+  it('allows organizer to create meetings (201), rejects mismatched organizerId (400), and returns 403/401 for participant/anonymous', async () => {
     const payload = {
       title: 'Q4 HR Sync',
       scheduledAt: '2026-12-10T10:00:00.000Z',
@@ -117,12 +119,11 @@ describe('Phase 2: Meetings REST API & Membership RBAC', () => {
       participants: [participant1User._id, participant1User._id], // includes duplicate to verify dedupe
     };
 
-    const adminRes = await request('/api/meetings', {
+    const unauthRes = await request('/api/meetings', {
       method: 'POST',
-      token: adminToken,
       body: payload,
     });
-    assert.equal(adminRes.status, 403);
+    assert.equal(unauthRes.status, 401);
 
     const partRes = await request('/api/meetings', {
       method: 'POST',
@@ -130,6 +131,14 @@ describe('Phase 2: Meetings REST API & Membership RBAC', () => {
       body: payload,
     });
     assert.equal(partRes.status, 403);
+
+    const orgMismatchRes = await request('/api/meetings', {
+      method: 'POST',
+      token: organizerToken,
+      body: { ...payload, organizerId: organizer2User._id },
+    });
+    assert.equal(orgMismatchRes.status, 400);
+    assert.equal(orgMismatchRes.data.message, 'Organizers can only schedule their own meetings');
 
     const orgRes = await request('/api/meetings', {
       method: 'POST',
@@ -139,6 +148,7 @@ describe('Phase 2: Meetings REST API & Membership RBAC', () => {
     assert.equal(orgRes.status, 201);
     assert.equal(orgRes.data.meeting.status, 'Scheduled');
     assert.equal(orgRes.data.meeting.participants.length, 1);
+    assert.equal(orgRes.data.meeting.organizer._id, organizerUser._id);
     assert.equal(orgRes.data.meeting.organizer.name, 'Olivia Organizer');
     assert.equal(orgRes.data.meeting.organizer.email, undefined);
   });
@@ -318,5 +328,89 @@ describe('Phase 2: Meetings REST API & Membership RBAC', () => {
     // A second concurrent start attempt must return null.
     const duplicateStart = await changeStatus(meetingId, 'Scheduled', 'Live');
     assert.equal(duplicateStart, null);
+  });
+
+  it('allows admin to schedule on behalf of an organizer, validates organizerId, and blocks organizer-only controls', async () => {
+    const base = {
+      title: 'Admin Scheduled Sync',
+      scheduledAt: '2026-12-16T10:00:00.000Z',
+      participants: [participant1User._id],
+    };
+
+    const missingOrg = await request('/api/meetings', {
+      method: 'POST',
+      token: adminToken,
+      body: base,
+    });
+    assert.equal(missingOrg.status, 400);
+
+    const participantAsOrg = await request('/api/meetings', {
+      method: 'POST',
+      token: adminToken,
+      body: { ...base, organizerId: participant1User._id },
+    });
+    assert.equal(participantAsOrg.status, 400);
+
+    const adminUser = (await request('/api/users', { token: adminToken })).data.users.find(
+      (u) => u.role === 'admin'
+    );
+    const adminAsOrg = await request('/api/meetings', {
+      method: 'POST',
+      token: adminToken,
+      body: { ...base, organizerId: adminUser._id },
+    });
+    assert.equal(adminAsOrg.status, 400);
+
+    const unknownAsOrg = await request('/api/meetings', {
+      method: 'POST',
+      token: adminToken,
+      body: { ...base, organizerId: new mongoose.Types.ObjectId().toString() },
+    });
+    assert.equal(unknownAsOrg.status, 400);
+
+    const created = await request('/api/meetings', {
+      method: 'POST',
+      token: adminToken,
+      body: { ...base, organizerId: organizer2User._id },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.meeting.organizer._id, organizer2User._id);
+    assert.equal(created.data.meeting.organizer.name, 'Second Organizer');
+    const createdId = created.data.meeting._id;
+
+    // Appears in chosen organizer's list and admin's list, not another organizer's list.
+    const org2List = await request('/api/meetings', { token: organizer2Token });
+    assert.ok(org2List.data.meetings.some((m) => m._id === createdId));
+    const adminList = await request('/api/meetings', { token: adminToken });
+    assert.ok(adminList.data.meetings.some((m) => m._id === createdId));
+    const org1List = await request('/api/meetings', { token: organizerToken });
+    assert.ok(!org1List.data.meetings.some((m) => m._id === createdId));
+
+    // Admin who scheduled the meeting still gets 403 on all organizer-only REST routes.
+    const speakerRes = await request(`/api/meetings/${createdId}/speakers`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { speakerKey: 'A', userId: participant1User._id },
+    });
+    assert.equal(speakerRes.status, 403);
+
+    const putMomRes = await request(`/api/meetings/${createdId}/mom`, {
+      method: 'PUT',
+      token: adminToken,
+      body: { summary: 'No access', keyDiscussionPoints: [], decisions: [], actionItems: [] },
+    });
+    assert.equal(putMomRes.status, 403);
+
+    const genMomRes = await request(`/api/meetings/${createdId}/mom/generate`, {
+      method: 'POST',
+      token: adminToken,
+    });
+    assert.equal(genMomRes.status, 403);
+
+    const finMomRes = await request(`/api/meetings/${createdId}/mom/finalize`, {
+      method: 'POST',
+      token: adminToken,
+    });
+    assert.equal(finMomRes.status, 403);
   });
 });

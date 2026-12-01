@@ -31,7 +31,7 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.post('/', authorizeRoles('organizer'), validateBody(createMeetingSchema), createMeeting);
+router.post('/', authorizeRoles('admin', 'organizer'), validateBody(createMeetingSchema), createMeeting);
 router.get('/', listMeetings);
 
 router.get('/:id', loadMeeting, requireMeetingAccess, getMeeting);

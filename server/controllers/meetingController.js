@@ -7,10 +7,28 @@ import { notifyMeetingDeleted } from '../sockets/meetingSocket.js';
 
 export async function createMeeting(req, res, next) {
   try {
-    const { title, scheduledAt, agenda, participants } = req.body;
+    const { title, scheduledAt, agenda, organizerId, participants } = req.body;
+    const callerId = req.user._id.toString();
+
+    let resolvedOrganizerId = callerId;
+    if (req.user.role === 'organizer') {
+      if (organizerId && organizerId !== callerId) {
+        return res.status(400).json({ message: 'Organizers can only schedule their own meetings' });
+      }
+    } else if (req.user.role === 'admin') {
+      if (!organizerId) {
+        return res.status(400).json({ message: 'organizerId is required when an admin schedules a meeting' });
+      }
+      const organizerUser = await User.findOne({ _id: organizerId, role: 'organizer' }).select('_id');
+      if (!organizerUser) {
+        return res.status(400).json({ message: 'organizerId must belong to an existing organizer' });
+      }
+      resolvedOrganizerId = organizerUser._id.toString();
+    }
+
     const uniqueParticipantIds = [...new Set(participants)];
 
-    if (uniqueParticipantIds.includes(req.user._id.toString())) {
+    if (uniqueParticipantIds.includes(resolvedOrganizerId)) {
       return res.status(400).json({ message: 'Organizer cannot be listed as a participant' });
     }
 
@@ -31,7 +49,7 @@ export async function createMeeting(req, res, next) {
       title,
       scheduledAt,
       agenda,
-      organizer: req.user._id,
+      organizer: resolvedOrganizerId,
       participants: uniqueParticipantIds,
       status: 'Scheduled',
     });

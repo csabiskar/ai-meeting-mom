@@ -21,7 +21,7 @@ export default function App() {
             <Route path="/meetings/:id" element={<MeetingRoomPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute allowedRoles={['organizer']} />}>
+          <Route element={<ProtectedRoute allowedRoles={['admin', 'organizer']} />}>
             <Route path="/schedule" element={<ScheduleMeetingPage />} />
           </Route>
 

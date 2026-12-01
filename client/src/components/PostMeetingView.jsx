@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Clock } from 'lucide-react';
 import { formatDuration } from '../hooks/useElapsedTime.js';
+import { formatDateTime } from '../utils/formatDateTime.js';
 import Navbar from './Navbar.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import ConnectionBanner from './ConnectionBanner.jsx';
@@ -40,11 +41,11 @@ export default function PostMeetingView({
       : null;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 print:min-h-0 print:bg-white">
       <Navbar />
 
-      <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-5">
-        <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
+      <main className="mx-auto max-w-6xl p-4 sm:p-6 space-y-5 print:max-w-none print:p-0 print:space-y-0">
+        <div className="no-print rounded-lg border border-slate-200 bg-white p-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1.5">
               <p className="text-xs font-medium text-slate-500">
@@ -55,7 +56,7 @@ export default function PostMeetingView({
                 <StatusBadge status={status} />
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 tabular-nums">
-                <span>{new Date(meeting.scheduledAt).toLocaleString()}</span>
+                <span>{formatDateTime(meeting.scheduledAt)}</span>
                 {durationText && (
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
@@ -97,15 +98,17 @@ export default function PostMeetingView({
           </div>
         </div>
 
-        <ConnectionBanner
-          connectionState={connectionState}
-          notice={notice}
-          sttError={sttError}
-          meetingError={meetingError}
-        />
+        <div className="no-print">
+          <ConnectionBanner
+            connectionState={connectionState}
+            notice={notice}
+            sttError={sttError}
+            meetingError={meetingError}
+          />
+        </div>
 
         {tab === 'minutes' && (
-          <div className="mx-auto max-w-[44rem]">
+          <div className="mx-auto max-w-[44rem] print:max-w-none">
             <MomPanel
               meeting={meeting}
               user={user}
@@ -121,7 +124,7 @@ export default function PostMeetingView({
         )}
 
         {tab === 'transcript' && (
-          <div className="mx-auto max-w-[44rem] rounded-lg border border-slate-200 bg-white p-5 sm:p-6 max-h-[36rem] flex flex-col">
+          <div className="no-print mx-auto max-w-[44rem] rounded-lg border border-slate-200 bg-white p-5 sm:p-6 max-h-[36rem] flex flex-col">
             <TranscriptPanel
               segments={segments}
               partials={{}}
@@ -137,7 +140,7 @@ export default function PostMeetingView({
         )}
 
         {tab === 'people' && (
-          <div className="mx-auto max-w-[44rem] rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
+          <div className="no-print mx-auto max-w-[44rem] rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
             <PeoplePanel
               meeting={meeting}
               isOrganizer={isOrganizer}

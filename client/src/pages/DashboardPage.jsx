@@ -73,7 +73,7 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          {user.role === 'organizer' && (
+          {['admin', 'organizer'].includes(user.role) && (
             <Link to="/schedule" className="btn-primary">
               <Plus className="h-4 w-4" aria-hidden="true" />
               New meeting
@@ -116,11 +116,11 @@ export default function DashboardPage() {
         ) : meetings.length === 0 ? (
           <div className="rounded-lg border border-slate-200 bg-white p-6 text-center space-y-3">
             <p className="text-sm text-slate-600">
-              {user.role === 'organizer'
+              {['admin', 'organizer'].includes(user.role)
                 ? 'No meetings yet.'
                 : 'Nothing scheduled for you yet.'}
             </p>
-            {user.role === 'organizer' && (
+            {['admin', 'organizer'].includes(user.role) && (
               <Link to="/schedule" className="btn-primary">
                 Schedule a meeting
               </Link>

@@ -22,6 +22,7 @@ const originalFetch = globalThis.fetch;
 
 let adminToken;
 let organizerToken;
+let organizerUser;
 let organizer2Token;
 let participant1Token;
 let participant2Token;
@@ -147,7 +148,9 @@ describe('Phase 3a: Socket.IO, Room RBAC & Mock STT', () => {
     baseUrl = `http://127.0.0.1:${port}`;
 
     adminToken = (await loginAs('admin@hrms.local', 'Admin@123')).token;
-    organizerToken = (await loginAs('organizer@hrms.local', 'Organizer@123')).token;
+    const org1 = await loginAs('organizer@hrms.local', 'Organizer@123');
+    organizerToken = org1.token;
+    organizerUser = org1.user;
 
     const p1 = await loginAs('participant@hrms.local', 'Participant@123');
     participant1Token = p1.token;
@@ -284,6 +287,37 @@ describe('Phase 3a: Socket.IO, Room RBAC & Mock STT', () => {
     } finally {
       partSocket.close();
       otherOrgSocket.close();
+    }
+  });
+
+  it('rejects organizer-only socket actions from an admin who scheduled the meeting', async () => {
+    const res = await apiRequest('/api/meetings', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        title: 'Admin Scheduled Live Check',
+        scheduledAt: new Date(Date.now() + 60_000).toISOString(),
+        organizerId: organizerUser._id,
+        participants: [participant1User._id],
+      },
+    });
+    assert.equal(res.status, 201);
+    const meeting = res.data.meeting;
+
+    const adminSocket = await connectSocket(adminToken);
+    try {
+      for (const action of ['meeting:start', 'meeting:end', 'meeting:map-speaker']) {
+        const errPromise = waitForEvent(adminSocket, 'meeting:error');
+        adminSocket.emit(action, {
+          meetingId: meeting._id,
+          speakerLabel: 'A',
+          userId: participant1User._id,
+        });
+        const err = await errPromise;
+        assert.equal(err.code, 'FORBIDDEN');
+      }
+    } finally {
+      adminSocket.close();
     }
   });
 

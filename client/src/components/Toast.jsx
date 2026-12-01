@@ -26,7 +26,7 @@ export default function Toast() {
   return (
     <div
       role="status"
-      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 rounded-lg border border-slate-800 bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-md"
+      className="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 rounded-lg border border-slate-800 bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-md"
     >
       {message}
     </div>

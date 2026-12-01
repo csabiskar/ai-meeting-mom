@@ -15,6 +15,7 @@ export default function Navbar() {
 
   const links = [{ to: '/', label: 'Meetings' }];
   if (user.role === 'admin') {
+    links.push({ to: '/schedule', label: 'Schedule' });
     links.push({ to: '/admin/users', label: 'Users' });
   } else if (user.role === 'organizer') {
     links.push({ to: '/schedule', label: 'Schedule' });

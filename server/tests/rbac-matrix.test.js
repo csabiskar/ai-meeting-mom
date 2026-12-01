@@ -240,13 +240,14 @@ describe('RBAC Matrix: All REST Endpoints', () => {
       {
         method: 'POST',
         path: () => '/api/meetings',
-        body: () => ({
+        body: (actor) => ({
           title: 'Matrix Created Meeting',
           scheduledAt: '2026-12-27T10:00:00.000Z',
+          ...(actor === 'admin' ? { organizerId: organizerUser._id } : {}),
           participants: [participantUser._id],
         }),
         expected: {
-          admin: 403,
+          admin: 201,
           organizer: 201,
           participant: 403,
           uninvitedParticipant: 403,

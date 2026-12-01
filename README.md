@@ -20,7 +20,10 @@ An HRMS-style Meeting Minutes (MoM) module with strict Role-Based Access Control
 - Organizer disconnect grace timer (`ORGANIZER_GRACE_SECONDS`) that auto-ends orphaned live meetings
 - Startup recovery marking interrupted `Live` / `Generating MoM` meetings as `Failed` after server restarts
 - `GET /api/meetings/:id/transcript` endpoint and living-documentation RBAC matrix test suite (`server/tests/rbac-matrix.test.js`)
-- Meet-style UI with dark live stage, `useActiveSpeaker` highlight rings, Lobby mic check, and `npm run check:env -- --live` preflight verifier
+- Live speaking indicator (`useActiveSpeaker` highlight rings on mapped participant tiles and unmapped voice tiles)
+- PDF export of minutes via browser print (`Export PDF` button using the browser's **"Save as PDF"** dialog with `@media print` styling, no third-party PDF library)
+- Admin meeting scheduling on behalf of an Organizer (`organizerId` assignment without granting organizer live controls — deliberate extension of the brief)
+- Meet-style UI with dark live stage, Lobby mic check, and `npm run check:env -- --live` preflight verifier
 
 ---
 
@@ -173,7 +176,7 @@ All authorization is enforced on the backend via Express middleware (`authentica
 | `GET /api/auth/me` | `200` | `200` | `200` | `200` | `401` |
 | `POST /api/users` | `201` | `403` | `403` | `403` | `401` |
 | `GET /api/users` | `200` (full) | `200` (`_id, name` participants) | `403` | `403` | `401` |
-| `POST /api/meetings` | `403` | `201` | `403` | `403` | `401` |
+| `POST /api/meetings` | `201` (with `organizerId`) | `201` (own `organizerId` / omitted) | `403` | `403` | `401` |
 | `GET /api/meetings` | `200` (all) | `200` (own) | `200` (invited) | `200` (empty/own) | `401` |
 | `GET /api/meetings/:id` | `200` | `200` | `200` | `403` | `401` |
 | `GET /api/meetings/:id/transcript` | `200` | `200` | `200` | `403` | `401` |
@@ -184,6 +187,8 @@ All authorization is enforced on the backend via Express middleware (`authentica
 | `POST /api/meetings/:id/mom/generate` | `403` | `202` (`409` if finalized) | `403` | `403` | `401` |
 | `POST /api/meetings/:id/mom/finalize` | `403` | `200` (`409` if finalized) | `403` | `403` | `401` |
 | `PATCH /api/meetings/:id/mom/action-items/:itemId` | `403` unless owner | `403` unless owner | `200` if finalized & owner | `403` | `401` |
+
+> **Admin scheduling rule (deliberate extension of the brief):** Admins can call `POST /api/meetings` with an `organizerId` belonging to a user with role `organizer`. The Admin never becomes the meeting's organizer — all live controls (`meeting:start`, `meeting:end`, `meeting:map-speaker`), `PATCH /speakers`, `PUT /mom`, `POST /mom/generate`, and `POST /mom/finalize` remain strictly restricted to the chosen Organizer.
 
 ### Socket.IO Events
 
@@ -262,6 +267,8 @@ Set `STT_PROVIDER=assemblyai` along with `ASSEMBLYAI_API_KEY` and `GROQ_API_KEY`
 - **JWT in `localStorage`:** Convenient for a SPA take-home assignment, though HttpOnly cookies would be preferred against XSS in production.
 - **Free-tier API limits:** AssemblyAI concurrent stream limits and Groq token/RPM limits apply; transcripts over `MAX_TRANSCRIPT_CHARS` trigger extra chunk-summary requests.
 - **No raw audio storage:** Audio frames are streamed straight to STT and never persisted to disk or object storage.
+- **Features not implemented:** Audio recording/playback, recorded-file upload, a standalone action items dashboard, an audit log, and transcript search were not implemented.
+- **PDF export uses browser print:** Clicking **Export PDF** opens the browser's print dialog (**Save as PDF**) with a print stylesheet (`@media print`) rather than server-side PDF rendering.
 
 ---
 

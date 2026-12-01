@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Printer } from 'lucide-react';
 import { api } from '../api/client.js';
+import { formatDateTime } from '../utils/formatDateTime.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import { showToast } from './Toast.jsx';
 
@@ -187,16 +189,41 @@ export default function MomPanel({
     }));
   }
 
+  const canExportPdf =
+    status === 'Completed' && !noSpeechDetected && Boolean(mom) && (!isParticipant || Boolean(mom?.isFinalized));
+
+  function handleExportPdf() {
+    const previousTitle = document.title;
+    document.title = `${meeting.title} - Minutes`;
+    const restoreTitle = () => {
+      document.title = previousTitle;
+      window.removeEventListener('afterprint', restoreTitle);
+    };
+    window.addEventListener('afterprint', restoreTitle);
+    window.print();
+  }
+
+  const participantNames = (meeting.participants || []).map((p) => p.name).join(', ') || 'None';
+
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-900">Minutes of meeting</h2>
-        {mom?.isFinalized && (
-          <span className="rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-xs font-medium text-green-700">
-            Finalized
-          </span>
-        )}
-      </div>
+    <>
+      <section className="no-print rounded-lg border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-lg font-semibold text-slate-900">Minutes of meeting</h2>
+            {mom?.isFinalized && (
+              <span className="rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-xs font-medium text-green-700">
+                Finalized
+              </span>
+            )}
+          </div>
+          {canExportPdf && (
+            <button type="button" onClick={handleExportPdf} className="btn-secondary">
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              Export PDF
+            </button>
+          )}
+        </div>
 
       {status === 'Generating MoM' && (
         <div className="space-y-4">
@@ -540,6 +567,101 @@ export default function MomPanel({
         onConfirm={confirmRegenerate}
         onCancel={() => setConfirmKind(null)}
       />
-    </section>
+      </section>
+
+      {canExportPdf && (
+        <article className="hidden print-only space-y-5 text-black">
+          <header className="border-b border-black pb-3 print-avoid-break">
+            <h1 className="text-xl font-bold">{meeting.title}</h1>
+            {!mom.isFinalized && (
+              <p className="mt-1 text-xs font-bold uppercase tracking-widest">DRAFT</p>
+            )}
+            <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+              <div>
+                <dt className="inline font-semibold">Date: </dt>
+                <dd className="inline">{formatDateTime(meeting.scheduledAt)}</dd>
+              </div>
+              <div>
+                <dt className="inline font-semibold">Status: </dt>
+                <dd className="inline">
+                  {status} ({mom.isFinalized ? 'Finalized' : 'Draft'})
+                </dd>
+              </div>
+              <div>
+                <dt className="inline font-semibold">Organizer: </dt>
+                <dd className="inline">{meeting.organizer?.name || 'Unknown'}</dd>
+              </div>
+              <div>
+                <dt className="inline font-semibold">Participants: </dt>
+                <dd className="inline">{participantNames}</dd>
+              </div>
+            </dl>
+          </header>
+
+          <section className="space-y-1.5">
+            <h2 className="text-sm font-bold uppercase tracking-wide">Summary</h2>
+            <p className="leading-relaxed">{mom.summary}</p>
+          </section>
+
+          <section className="space-y-1.5">
+            <h2 className="text-sm font-bold uppercase tracking-wide">Key discussion points</h2>
+            {mom.keyDiscussionPoints.length === 0 ? (
+              <p>None recorded.</p>
+            ) : (
+              <ul className="list-disc pl-5 space-y-1">
+                {mom.keyDiscussionPoints.map((pt, idx) => (
+                  <li key={idx} className="print-avoid-break">
+                    {pt}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="space-y-1.5">
+            <h2 className="text-sm font-bold uppercase tracking-wide">Decisions</h2>
+            {mom.decisions.length === 0 ? (
+              <p>None recorded.</p>
+            ) : (
+              <ul className="list-disc pl-5 space-y-1">
+                {mom.decisions.map((dec, idx) => (
+                  <li key={idx} className="print-avoid-break">
+                    {dec}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-sm font-bold uppercase tracking-wide">Action items</h2>
+            {mom.actionItems.length === 0 ? (
+              <p>No action items.</p>
+            ) : (
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-black print-avoid-break">
+                    <th className="py-1.5 pr-3 font-bold">Task</th>
+                    <th className="py-1.5 pr-3 font-bold">Owner</th>
+                    <th className="py-1.5 pr-3 font-bold">Due date</th>
+                    <th className="py-1.5 font-bold">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mom.actionItems.map((item) => (
+                    <tr key={item._id} className="border-b border-neutral-300 print-avoid-break">
+                      <td className="py-1.5 pr-3 align-top">{item.task}</td>
+                      <td className="py-1.5 pr-3 align-top">{item.owner || 'Unassigned'}</td>
+                      <td className="py-1.5 pr-3 align-top">{item.dueDate || '—'}</td>
+                      <td className="py-1.5 align-top">{item.completed ? 'Done' : 'Pending'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </article>
+      )}
+    </>
   );
 }

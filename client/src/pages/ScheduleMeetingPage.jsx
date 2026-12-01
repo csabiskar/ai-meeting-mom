@@ -2,17 +2,23 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { api } from '../api/client.js';
+import { useAuth } from '../hooks/useAuth.jsx';
 import Navbar from '../components/Navbar.jsx';
 import Avatar from '../components/Avatar.jsx';
+import { showToast } from '../components/Toast.jsx';
 
 export default function ScheduleMeetingPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const isAdmin = user?.role === 'admin';
 
+  const [organizers, setOrganizers] = useState([]);
   const [participants, setParticipants] = useState([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
 
   const [title, setTitle] = useState('');
   const [scheduledAt, setScheduledAt] = useState('');
+  const [organizerId, setOrganizerId] = useState('');
   const [agenda, setAgenda] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
 
@@ -25,14 +31,22 @@ export default function ScheduleMeetingPage() {
     api
       .getUsers()
       .then((res) => {
-        if (!cancelled) setParticipants(res.users || []);
+        if (cancelled) return;
+        const users = res.users || [];
+        if (isAdmin) {
+          setOrganizers(users.filter((u) => u.role === 'organizer'));
+          setParticipants(users.filter((u) => u.role === 'participant'));
+        } else {
+          setOrganizers([]);
+          setParticipants(users);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
           setError(
             err.status
               ? err.message
-              : "Couldn't load participants. Check your connection and refresh."
+              : "Couldn't load users. Check your connection and refresh."
           );
         }
       })
@@ -42,7 +56,7 @@ export default function ScheduleMeetingPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isAdmin]);
 
   function toggleParticipant(id) {
     setSelectedIds((prev) =>
@@ -65,6 +79,10 @@ export default function ScheduleMeetingPage() {
       nextErrors.scheduledAt = 'Select a valid date and time.';
     }
 
+    if (isAdmin && !organizerId) {
+      nextErrors.organizerId = 'Select an organizer for this meeting.';
+    }
+
     if (agenda.trim().length > 2000) {
       nextErrors.agenda = 'Agenda must be 2000 characters or fewer.';
     }
@@ -77,13 +95,21 @@ export default function ScheduleMeetingPage() {
     setFieldErrors({});
     setSubmitting(true);
     try {
-      const res = await api.createMeeting({
+      const payload = {
         title: trimmedTitle,
         scheduledAt: parsedDate.toISOString(),
         agenda: agenda.trim(),
         participants: selectedIds,
-      });
-      navigate(`/meetings/${res.meeting._id}`, { replace: true });
+        ...(isAdmin ? { organizerId } : {}),
+      };
+      const res = await api.createMeeting(payload);
+      if (isAdmin) {
+        const orgName = res.meeting.organizer?.name || 'organizer';
+        showToast(`Meeting scheduled for ${orgName}`);
+        navigate('/', { replace: true });
+      } else {
+        navigate(`/meetings/${res.meeting._id}`, { replace: true });
+      }
     } catch (err) {
       setError(err.message || "Couldn't schedule the meeting. Try again.");
     } finally {
@@ -141,6 +167,44 @@ export default function ScheduleMeetingPage() {
             )}
           </div>
 
+          {isAdmin && (
+            <div>
+              <label
+                htmlFor="meeting-organizer"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Organizer
+              </label>
+              <select
+                id="meeting-organizer"
+                value={organizerId}
+                disabled={loadingUsers}
+                onChange={(e) => {
+                  setOrganizerId(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, organizerId: '' }));
+                }}
+                className="input-field mt-1"
+              >
+                <option value="">
+                  {loadingUsers ? 'Loading organizers...' : 'Select organizer...'}
+                </option>
+                {organizers.map((org) => (
+                  <option key={org._id} value={org._id}>
+                    {org.name} ({org.email})
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.organizerId && (
+                <p className="mt-1 text-xs text-red-600">{fieldErrors.organizerId}</p>
+              )}
+              {!loadingUsers && organizers.length === 0 && (
+                <p className="mt-1 text-xs text-slate-500">
+                  No organizer accounts found. Create an organizer in Users first.
+                </p>
+              )}
+            </div>
+          )}
+
           <div>
             <label htmlFor="meeting-date" className="block text-sm font-medium text-slate-700">
               Date and time
@@ -186,7 +250,7 @@ export default function ScheduleMeetingPage() {
               <p className="mt-2 text-xs text-slate-500">Loading participants...</p>
             ) : participants.length === 0 ? (
               <p className="mt-2 text-xs text-slate-500">
-                No participants found. Ask an admin to create participant accounts.
+                No participants found. Create participant accounts in Users first.
               </p>
             ) : (
               <div className="mt-2 flex flex-wrap gap-2">

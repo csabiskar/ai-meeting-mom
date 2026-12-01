@@ -42,7 +42,7 @@ export default function MeetingLobby({
             <Avatar name={user.name} size="lg" />
             <p className="mt-3 text-base font-semibold">{user.name}</p>
             <p className="text-xs capitalize text-neutral-400">
-              {isOrganizer ? 'Organizer' : 'Participant'}
+              {isOrganizer ? 'Organizer' : user.role === 'admin' ? 'Admin' : 'Participant'}
             </p>
 
             {isOrganizer && (
