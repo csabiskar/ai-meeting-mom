@@ -1,0 +1,16 @@
+{
+  "watch": [
+    "config",
+    "controllers",
+    "middleware",
+    "models",
+    "routes",
+    "services",
+    "sockets",
+    "validators",
+    "app.js",
+    "index.js"
+  ],
+  "ignore": ["tests/**", "node_modules/**"],
+  "ext": "js,json"
+}
