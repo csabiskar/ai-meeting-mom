@@ -14,7 +14,7 @@ export default function SpeakerMapper({ meeting, segments, partials, speakerMap,
   if (seenLabels.length === 0) {
     return (
       <p className="text-sm text-slate-500">
-        Detected speaker voices will appear here once speech begins.
+        Detected voices will appear here once speech begins.
       </p>
     );
   }
@@ -27,9 +27,9 @@ export default function SpeakerMapper({ meeting, segments, partials, speakerMap,
           <div key={label} className="space-y-1">
             <label
               htmlFor={`speaker-map-${label}`}
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-600"
             >
-              Who is Speaker {label}?
+              Speaker {label}
             </label>
             <select
               id={`speaker-map-${label}`}
@@ -40,9 +40,9 @@ export default function SpeakerMapper({ meeting, segments, partials, speakerMap,
                 const member = members.find((m) => m._id === userId);
                 onMapSpeaker(label, userId, member?.name);
               }}
-              className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="input-field"
             >
-              <option value="">Select person...</option>
+              <option value="">Assign person...</option>
               {members.map((member) => (
                 <option key={member._id} value={member._id}>
                   {member.name}

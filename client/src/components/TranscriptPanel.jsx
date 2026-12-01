@@ -80,12 +80,14 @@ export default function TranscriptPanel({
       isOrganizer && onMapSpeaker && !speaker.mapped && !speaker.isUnknown && members.length > 0;
 
     if (!canMapInline) {
+      const labelStyle = !speaker.mapped
+        ? 'italic text-slate-500'
+        : partialStyle
+        ? 'text-blue-700'
+        : 'text-slate-900';
+
       return (
-        <span
-          className={`font-semibold truncate ${
-            partialStyle ? 'text-blue-700' : 'text-slate-900'
-          }`}
-        >
+        <span className={`font-medium truncate ${labelStyle}`} title={speaker.name}>
           {speaker.name}
         </span>
       );
@@ -99,7 +101,7 @@ export default function TranscriptPanel({
           onClick={() => setOpenDropdownKey(isOpen ? null : itemKey)}
           aria-expanded={isOpen}
           title={`Assign ${speaker.name} to a person`}
-          className="rounded-md bg-blue-50 px-1.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-medium italic text-slate-600 underline decoration-slate-400 underline-offset-2 transition-colors duration-150 hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         >
           {speaker.name}
         </button>
@@ -120,7 +122,7 @@ export default function TranscriptPanel({
               const member = members.find((m) => m._id === userId);
               onMapSpeaker(speakerLabel, userId, member?.name);
             }}
-            className="rounded-lg border border-blue-300 bg-white px-2 py-0.5 text-xs text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="rounded-lg border border-blue-600/40 bg-white px-2 py-0.5 text-xs text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             <option value="">Assign speaker...</option>
             {members.map((member) => (
@@ -138,55 +140,67 @@ export default function TranscriptPanel({
   return (
     <div className="relative flex h-full flex-col gap-3">
       {showUnmappedHint && isOrganizer && hasUnmappedDetected && !hintDismissed && (
-        <div className="flex items-start justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+        <div className="flex items-start justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
           <span>Voices detected. Click a speaker name to say who it is.</span>
           <button
             type="button"
             onClick={() => setHintDismissed(true)}
             aria-label="Dismiss hint"
             title="Dismiss"
-            className="shrink-0 rounded p-0.5 text-blue-700 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="shrink-0 rounded p-0.5 text-blue-700 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
 
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className="flex-1 overflow-y-auto space-y-4 pr-1"
-      >
+      <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto pr-1">
         {sortedFinals.length === 0 && activePartials.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-500">
-            No transcript segments yet. Speech will appear here in real time.
+          <p className="py-6 text-center text-sm text-slate-500">
+            No speech transcribed yet.
           </p>
         ) : (
-          <>
-            {sortedFinals.map((seg) => {
+          <div>
+            {sortedFinals.map((seg, idx) => {
               const speaker = resolveSpeaker(seg.speakerLabel, speakerMap);
+              const prevSpeaker = idx > 0 ? sortedFinals[idx - 1].speakerLabel : null;
+              const gapClass = idx === 0 ? '' : prevSpeaker === seg.speakerLabel ? 'mt-2' : 'mt-4';
+
               return (
-                <div key={seg.turnOrder} className="flex items-start gap-3">
-                  <Avatar name={speaker.name} size="sm" neutral={!speaker.mapped} />
+                <div key={seg.turnOrder} className={`flex items-start gap-2.5 ${gapClass}`}>
+                  <Avatar name={speaker.name} size="xs" neutral={!speaker.mapped} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       {renderSpeakerHeading(`final-${seg.turnOrder}`, seg.speakerLabel, speaker)}
-                      <span className="shrink-0 text-slate-400">{formatTurnTime(seg)}</span>
+                      <span className="shrink-0 text-slate-400 tabular-nums">
+                        {formatTurnTime(seg)}
+                      </span>
                     </div>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-700">{seg.text}</p>
+                    <p className="mt-0.5 text-sm leading-relaxed text-slate-800">{seg.text}</p>
                   </div>
                 </div>
               );
             })}
 
-            {activePartials.map((partial) => {
+            {activePartials.map((partial, idx) => {
               const speaker = resolveSpeaker(partial.speakerLabel, speakerMap);
+              const prevLabel =
+                idx === 0
+                  ? sortedFinals[sortedFinals.length - 1]?.speakerLabel
+                  : activePartials[idx - 1].speakerLabel;
+              const gapClass =
+                sortedFinals.length === 0 && idx === 0
+                  ? ''
+                  : prevLabel === partial.speakerLabel
+                  ? 'mt-2'
+                  : 'mt-4';
+
               return (
                 <div
                   key={`partial-${partial.turnOrder}`}
-                  className="flex items-start gap-3 rounded-xl bg-blue-50/70 p-2.5"
+                  className={`flex items-start gap-2.5 rounded-lg bg-blue-50/70 p-2 ${gapClass}`}
                 >
-                  <Avatar name={speaker.name} size="sm" neutral={!speaker.mapped} />
+                  <Avatar name={speaker.name} size="xs" neutral={!speaker.mapped} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 text-xs">
                       {renderSpeakerHeading(
@@ -195,21 +209,14 @@ export default function TranscriptPanel({
                         speaker,
                         true
                       )}
-                      <span
-                        aria-label="Transcribing"
-                        className="inline-flex items-center gap-0.5 text-blue-500"
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-bounce motion-reduce:animate-none" />
-                        <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:120ms] motion-reduce:animate-none" />
-                        <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:240ms] motion-reduce:animate-none" />
-                      </span>
+                      <span className="text-[11px] text-blue-700">Live</span>
                     </div>
-                    <p className="mt-1 text-sm italic text-slate-600">{partial.text}</p>
+                    <p className="mt-0.5 text-sm italic text-slate-600">{partial.text}</p>
                   </div>
                 </div>
               );
             })}
-          </>
+          </div>
         )}
       </div>
 
@@ -217,7 +224,7 @@ export default function TranscriptPanel({
         <button
           type="button"
           onClick={jumpToLatest}
-          className="absolute bottom-2 left-1/2 -translate-x-1/2 min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-md hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="btn-primary absolute bottom-2 left-1/2 -translate-x-1/2 shadow-md"
         >
           <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
           Jump to latest

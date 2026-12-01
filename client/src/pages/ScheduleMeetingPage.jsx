@@ -16,6 +16,7 @@ export default function ScheduleMeetingPage() {
   const [agenda, setAgenda] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
 
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -27,7 +28,13 @@ export default function ScheduleMeetingPage() {
         if (!cancelled) setParticipants(res.users || []);
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message);
+        if (!cancelled) {
+          setError(
+            err.status
+              ? err.message
+              : "Couldn't load participants. Check your connection and refresh."
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingUsers(false);
@@ -47,23 +54,27 @@ export default function ScheduleMeetingPage() {
     e.preventDefault();
     setError('');
 
+    const nextErrors = {};
     const trimmedTitle = title.trim();
     if (trimmedTitle.length < 2 || trimmedTitle.length > 150) {
-      setError('Title must be between 2 and 150 characters.');
-      return;
+      nextErrors.title = 'Title must be between 2 and 150 characters.';
     }
 
     const parsedDate = new Date(scheduledAt);
     if (!scheduledAt || Number.isNaN(parsedDate.getTime())) {
-      setError('Please select a valid date and time.');
-      return;
+      nextErrors.scheduledAt = 'Select a valid date and time.';
     }
 
     if (agenda.trim().length > 2000) {
-      setError('Agenda must be 2000 characters or fewer.');
+      nextErrors.agenda = 'Agenda must be 2000 characters or fewer.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
     try {
       const res = await api.createMeeting({
@@ -74,7 +85,7 @@ export default function ScheduleMeetingPage() {
       });
       navigate(`/meetings/${res.meeting._id}`, { replace: true });
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Couldn't schedule the meeting. Try again.");
     } finally {
       setSubmitting(false);
     }
@@ -88,18 +99,18 @@ export default function ScheduleMeetingPage() {
         <div>
           <Link
             to="/"
-            className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-blue-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg"
+            className="inline-flex min-h-[36px] items-center gap-1.5 text-sm font-medium text-blue-600 hover:underline rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to meetings
           </Link>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">New meeting</h1>
+          <h1 className="mt-1 text-2xl font-semibold text-slate-900">Schedule a meeting</h1>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700"
           >
             {error}
           </div>
@@ -107,7 +118,8 @@ export default function ScheduleMeetingPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5"
+          noValidate
+          className="rounded-lg border border-slate-200 bg-white p-5 space-y-4"
         >
           <div>
             <label htmlFor="meeting-title" className="block text-sm font-medium text-slate-700">
@@ -116,28 +128,36 @@ export default function ScheduleMeetingPage() {
             <input
               id="meeting-title"
               type="text"
-              required
-              minLength={2}
-              maxLength={150}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Weekly HR Sync"
-              className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, title: '' }));
+              }}
+              placeholder="Weekly HR sync"
+              className="input-field mt-1"
             />
+            {fieldErrors.title && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.title}</p>
+            )}
           </div>
 
           <div>
             <label htmlFor="meeting-date" className="block text-sm font-medium text-slate-700">
-              Date &amp; Time
+              Date and time
             </label>
             <input
               id="meeting-date"
               type="datetime-local"
-              required
               value={scheduledAt}
-              onChange={(e) => setScheduledAt(e.target.value)}
-              className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              onChange={(e) => {
+                setScheduledAt(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, scheduledAt: '' }));
+              }}
+              className="input-field mt-1 tabular-nums"
             />
+            {fieldErrors.scheduledAt && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.scheduledAt}</p>
+            )}
           </div>
 
           <div>
@@ -147,32 +167,37 @@ export default function ScheduleMeetingPage() {
             <textarea
               id="meeting-agenda"
               rows={3}
-              maxLength={2000}
               value={agenda}
-              onChange={(e) => setAgenda(e.target.value)}
-              placeholder="Topics to discuss..."
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              onChange={(e) => {
+                setAgenda(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, agenda: '' }));
+              }}
+              placeholder="List the main topics to cover"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             />
+            {fieldErrors.agenda && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.agenda}</p>
+            )}
           </div>
 
           <fieldset>
-            <legend className="text-sm font-medium text-slate-700">Invite Participants</legend>
+            <legend className="text-sm font-medium text-slate-700">Invite participants</legend>
             {loadingUsers ? (
               <p className="mt-2 text-xs text-slate-500">Loading participants...</p>
             ) : participants.length === 0 ? (
               <p className="mt-2 text-xs text-slate-500">
-                No participants available. Ask an Admin to create participant accounts.
+                No participants found. Ask an admin to create participant accounts.
               </p>
             ) : (
-              <div className="mt-2 flex flex-wrap gap-2.5">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {participants.map((p) => {
                   const checked = selectedIds.includes(p._id);
                   return (
                     <label
                       key={p._id}
-                      className={`min-h-[42px] inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm cursor-pointer transition-colors ${
+                      className={`min-h-[40px] sm:min-h-[36px] inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm cursor-pointer transition-colors duration-150 ${
                         checked
-                          ? 'border-blue-300 bg-blue-50 text-blue-900'
+                          ? 'border-blue-600/40 bg-blue-50 text-blue-800'
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
@@ -180,7 +205,7 @@ export default function ScheduleMeetingPage() {
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleParticipant(p._id)}
-                        className="rounded text-blue-600 focus:ring-blue-500"
+                        className="rounded text-blue-600 focus:ring-blue-600"
                       />
                       <Avatar name={p.name} size="xs" />
                       <span>{p.name}</span>
@@ -191,18 +216,11 @@ export default function ScheduleMeetingPage() {
             )}
           </fieldset>
 
-          <div className="pt-2 flex flex-wrap items-center gap-3">
-            <button
-              type="submit"
-              disabled={submitting}
-              className="min-h-[42px] rounded-xl bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-            >
+          <div className="pt-2 flex flex-wrap items-center gap-2">
+            <button type="submit" disabled={submitting} className="btn-primary">
               {submitting ? 'Scheduling...' : 'Create meeting'}
             </button>
-            <Link
-              to="/"
-              className="min-h-[42px] inline-flex items-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-            >
+            <Link to="/" className="btn-secondary">
               Cancel
             </Link>
           </div>

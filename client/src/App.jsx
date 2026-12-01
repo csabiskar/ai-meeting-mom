@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './hooks/useAuth.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
+import Toast from './components/Toast.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import ScheduleMeetingPage from './pages/ScheduleMeetingPage.jsx';
@@ -10,6 +11,7 @@ import MeetingRoomPage from './pages/MeetingRoomPage.jsx';
 export default function App() {
   return (
     <AuthProvider>
+      <Toast />
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />

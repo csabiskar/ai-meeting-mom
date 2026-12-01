@@ -49,7 +49,6 @@ export default function LiveMeetingStage({
     setOpenPanel((prev) => (prev === tab ? null : tab));
   }
 
-  // Build ordered people list (organizer first, then invited participants).
   const people = [
     meeting.organizer ? { ...meeting.organizer, isOrganizer: true } : null,
     ...(meeting.participants || []).map((p) => ({ ...p, isOrganizer: false })),
@@ -60,7 +59,6 @@ export default function LiveMeetingStage({
     return speakerMap?.[activeSpeaker]?.userId === memberId;
   }
 
-  // Any detected speaker label (except PENDING) not yet mapped gets a neutral tile.
   const unmappedLabels = Array.from(
     new Set([
       ...segments.map((s) => s.speakerLabel),
@@ -86,26 +84,25 @@ export default function LiveMeetingStage({
       : 'bg-red-500';
 
   return (
-    <div className="h-dvh bg-slate-950 text-white flex flex-col overflow-hidden">
+    <div className="h-dvh bg-neutral-950 text-white flex flex-col overflow-hidden">
       {/* Top bar */}
-      <header className="shrink-0 border-b border-slate-800/80 px-4 py-3 flex items-center justify-between gap-3">
+      <header className="shrink-0 border-b border-neutral-800 px-4 py-2.5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <h1 className="truncate text-sm sm:text-base font-semibold text-white">
+          <h1 className="truncate text-sm sm:text-base font-semibold text-white" title={meeting.title}>
             {meeting.title}
           </h1>
-          <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-500/20 px-2.5 py-0.5 text-xs font-medium text-red-200">
+          <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-500/20 px-2.5 py-0.5 text-xs font-medium text-red-200 tabular-nums">
             <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse motion-reduce:animate-none" />
             Live · {elapsed}
           </span>
         </div>
 
-        <div className="shrink-0 flex items-center gap-2 text-xs text-slate-300">
+        <div className="shrink-0 flex items-center gap-2 text-xs text-neutral-300">
           <span className={`h-2 w-2 rounded-full ${connDot}`} aria-hidden="true" />
           <span className="hidden min-[420px]:inline">{connLabel}</span>
         </div>
       </header>
 
-      {/* Slim alert bar */}
       {(connectionState !== 'connected' || notice || sttError || micError || meetingError) && (
         <div className="shrink-0 px-4 pt-2">
           <ConnectionBanner
@@ -121,7 +118,7 @@ export default function LiveMeetingStage({
       {/* Stage + side panel */}
       <div className="flex-1 min-h-0 flex gap-4 p-3 sm:p-4 overflow-hidden">
         <main className="flex-1 min-w-0 overflow-y-auto">
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {people.map((person) => (
               <ParticipantTile
                 key={person._id}
@@ -144,8 +141,8 @@ export default function LiveMeetingStage({
         </main>
 
         {openPanel && (
-          <aside className="fixed inset-0 z-40 flex flex-col bg-white text-slate-900 md:static md:z-auto md:w-96 md:shrink-0 md:rounded-2xl md:shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+          <aside className="fixed inset-0 z-40 flex flex-col bg-white text-slate-900 md:static md:z-auto md:w-96 md:shrink-0 md:rounded-lg md:border md:border-slate-200 md:shadow-lg overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2.5">
               <div className="flex items-center gap-1">
                 {[
                   { id: 'transcript', label: 'Transcript' },
@@ -156,7 +153,7 @@ export default function LiveMeetingStage({
                     key={tab.id}
                     type="button"
                     onClick={() => setOpenPanel(tab.id)}
-                    className={`min-h-[40px] rounded-xl px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    className={`min-h-[40px] sm:min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                       openPanel === tab.id
                         ? 'bg-blue-50 text-blue-700'
                         : 'text-slate-600 hover:bg-slate-100'
@@ -171,7 +168,7 @@ export default function LiveMeetingStage({
                 onClick={() => setOpenPanel(null)}
                 aria-label="Close panel"
                 title="Close panel"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                className="inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -211,17 +208,17 @@ export default function LiveMeetingStage({
 
       {/* Floating control bar */}
       <footer className="shrink-0 pb-4 px-3 flex justify-center">
-        <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-slate-800 bg-slate-900/95 px-3 py-2 shadow-2xl">
+        <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-neutral-800 bg-neutral-900/95 px-3 py-1.5 shadow-lg">
           {isOrganizer ? (
             <button
               type="button"
               onClick={onToggleMic}
               aria-label={isCapturing ? 'Stop microphone' : 'Resume microphone'}
-              title={isCapturing ? 'Microphone on (click to mute)' : 'Microphone off (Resume microphone)'}
-              className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center gap-2 rounded-full px-3.5 text-xs sm:text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              title={isCapturing ? 'Microphone on (click to mute)' : 'Microphone off (resume)'}
+              className={`min-h-[40px] sm:min-h-[36px] min-w-[40px] inline-flex items-center justify-center gap-2 rounded-full px-3 text-xs sm:text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 isCapturing
-                  ? 'bg-slate-800 text-white hover:bg-slate-700'
-                  : 'bg-red-600/20 text-red-300 border border-red-500/40 hover:bg-red-600/30'
+                  ? 'bg-neutral-800 text-neutral-100 hover:bg-neutral-700'
+                  : 'bg-neutral-800 text-neutral-300 border border-neutral-700 hover:bg-neutral-700'
               }`}
             >
               {isCapturing ? (
@@ -231,7 +228,7 @@ export default function LiveMeetingStage({
                 </>
               ) : (
                 <>
-                  <MicOff className="h-4 w-4" aria-hidden="true" />
+                  <MicOff className="h-4 w-4 text-neutral-400" aria-hidden="true" />
                   <span className="hidden sm:inline">Resume mic</span>
                 </>
               )}
@@ -242,7 +239,7 @@ export default function LiveMeetingStage({
               disabled
               aria-label="View only"
               title="View only"
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center gap-2 rounded-full bg-slate-800/60 px-3 text-xs sm:text-sm text-slate-400 cursor-not-allowed"
+              className="min-h-[40px] sm:min-h-[36px] min-w-[40px] inline-flex items-center justify-center gap-2 rounded-full bg-neutral-800/60 px-3 text-xs sm:text-sm text-neutral-400 opacity-60 cursor-not-allowed"
             >
               <MicOff className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">View only</span>
@@ -263,10 +260,10 @@ export default function LiveMeetingStage({
                 aria-label={label}
                 title={label}
                 aria-pressed={active}
-                className={`relative min-h-[40px] min-w-[40px] inline-flex items-center justify-center gap-2 rounded-full px-3 text-xs sm:text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                className={`relative min-h-[40px] sm:min-h-[36px] min-w-[40px] inline-flex items-center justify-center gap-2 rounded-full px-3 text-xs sm:text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                   active
                     ? 'bg-blue-600 text-white'
-                    : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                    : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700'
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
@@ -284,7 +281,7 @@ export default function LiveMeetingStage({
               onClick={() => setConfirmEndOpen(true)}
               aria-label="End meeting"
               title="End meeting"
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-3.5 text-xs sm:text-sm font-medium text-white hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+              className="min-h-[40px] sm:min-h-[36px] min-w-[40px] inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-3.5 text-xs sm:text-sm font-medium text-white transition-colors duration-150 hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
             >
               <PhoneOff className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">End meeting</span>
@@ -295,7 +292,7 @@ export default function LiveMeetingStage({
               onClick={onLeaveMeeting}
               aria-label="Leave meeting"
               title="Leave meeting"
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center gap-2 rounded-full bg-slate-800 px-3.5 text-xs sm:text-sm font-medium text-slate-200 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="min-h-[40px] sm:min-h-[36px] min-w-[40px] inline-flex items-center justify-center gap-2 rounded-full bg-neutral-800 px-3.5 text-xs sm:text-sm font-medium text-neutral-200 transition-colors duration-150 hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Leave</span>
@@ -306,8 +303,8 @@ export default function LiveMeetingStage({
 
       <ConfirmDialog
         open={confirmEndOpen}
-        title="End the meeting for everyone?"
-        message="This stops live transcription and generates the Minutes of Meeting from the saved transcript."
+        title="End meeting?"
+        message="This stops live transcription for everyone and generates the meeting minutes."
         confirmLabel="End meeting"
         onConfirm={() => {
           setConfirmEndOpen(false);

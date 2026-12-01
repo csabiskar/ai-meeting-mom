@@ -12,7 +12,7 @@ export default function PeoplePanel({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <h3 className="text-xs font-medium text-slate-500">
           People ({1 + (meeting.participants?.length || 0)})
         </h3>
         <ul className="mt-3 space-y-2.5">
@@ -45,11 +45,11 @@ export default function PeoplePanel({
 
       {isOrganizer && (
         <div className="border-t border-slate-200 pt-5">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <h3 className="text-xs font-medium text-slate-500">
             Detected voices
           </h3>
           <p className="mt-1 mb-3 text-xs text-slate-500">
-            Assign detected voices to people. Changes update live for everyone.
+            Assign voices to people. Updates appear live for everyone.
           </p>
           <SpeakerMapper
             meeting={meeting}

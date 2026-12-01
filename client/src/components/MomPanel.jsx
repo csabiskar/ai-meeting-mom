@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import { showToast } from './Toast.jsx';
 
 function toEditableDraft(mom) {
   return {
@@ -14,6 +15,27 @@ function toEditableDraft(mom) {
       dueDate: item.dueDate || '',
     })),
   };
+}
+
+function MomSkeleton() {
+  return (
+    <div className="space-y-5 animate-pulse motion-reduce:animate-none" aria-hidden="true">
+      <div className="space-y-2">
+        <div className="h-3 w-20 rounded bg-slate-200" />
+        <div className="h-4 w-full rounded bg-slate-100" />
+        <div className="h-4 w-5/6 rounded bg-slate-100" />
+      </div>
+      <div className="space-y-2">
+        <div className="h-3 w-36 rounded bg-slate-200" />
+        <div className="h-4 w-4/5 rounded bg-slate-100" />
+        <div className="h-4 w-3/4 rounded bg-slate-100" />
+      </div>
+      <div className="space-y-2">
+        <div className="h-3 w-24 rounded bg-slate-200" />
+        <div className="h-4 w-2/3 rounded bg-slate-100" />
+      </div>
+    </div>
+  );
 }
 
 export default function MomPanel({
@@ -33,8 +55,10 @@ export default function MomPanel({
 
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [finalizing, setFinalizing] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [actionError, setActionError] = useState('');
-  const [savedNotice, setSavedNotice] = useState('');
   const [confirmKind, setConfirmKind] = useState(null); // 'finalize' | 'regenerate' | null
 
   useEffect(() => {
@@ -46,22 +70,27 @@ export default function MomPanel({
   }
 
   async function handleRetry() {
+    setRetrying(true);
     setActionError('');
     try {
       await api.generateMom(meeting._id);
     } catch (err) {
       setActionError(err.message);
+    } finally {
+      setRetrying(false);
     }
   }
 
   async function confirmRegenerate() {
     setConfirmKind(null);
+    setRegenerating(true);
     setActionError('');
-    setSavedNotice('');
     try {
       await api.generateMom(meeting._id);
     } catch (err) {
       setActionError(err.message);
+    } finally {
+      setRegenerating(false);
     }
   }
 
@@ -69,7 +98,6 @@ export default function MomPanel({
     e.preventDefault();
     setSaving(true);
     setActionError('');
-    setSavedNotice('');
     try {
       const payload = {
         summary: draft.summary,
@@ -86,7 +114,7 @@ export default function MomPanel({
       };
       const res = await api.updateMom(meeting._id, payload);
       onMomUpdated(res.mom);
-      setSavedNotice('Minutes saved.');
+      showToast('Saved');
     } catch (err) {
       setActionError(err.message);
     } finally {
@@ -96,21 +124,26 @@ export default function MomPanel({
 
   async function confirmFinalize() {
     setConfirmKind(null);
+    setFinalizing(true);
     setActionError('');
-    setSavedNotice('');
     try {
       const res = await api.finalizeMom(meeting._id);
       onMomUpdated(res.mom);
+      showToast('Finalized');
     } catch (err) {
       setActionError(err.message);
+    } finally {
+      setFinalizing(false);
     }
   }
 
   async function handleToggleDone(item) {
     setActionError('');
     try {
-      const res = await api.toggleActionItem(meeting._id, item._id, !item.completed);
+      const nextDone = !item.completed;
+      const res = await api.toggleActionItem(meeting._id, item._id, nextDone);
       onMomUpdated(res.mom);
+      if (nextDone) showToast('Marked done');
     } catch (err) {
       setActionError(err.message);
     }
@@ -155,33 +188,37 @@ export default function MomPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+    <section className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-900">Minutes of Meeting</h2>
+        <h2 className="text-lg font-semibold text-slate-900">Minutes of meeting</h2>
         {mom?.isFinalized && (
-          <span className="rounded-full bg-blue-50 border border-blue-200 px-3 py-0.5 text-xs font-medium text-blue-700">
+          <span className="rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-xs font-medium text-green-700">
             Finalized
           </span>
         )}
       </div>
 
       {status === 'Generating MoM' && (
-        <div className="flex items-center gap-3 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">
-          <span className="h-4 w-4 animate-spin motion-reduce:animate-none rounded-full border-2 border-blue-600 border-t-transparent" />
-          <span>Generating minutes...</span>
+        <div className="space-y-4">
+          <div className="flex items-center gap-2.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-sm text-blue-800">
+            <span className="h-4 w-4 animate-spin motion-reduce:animate-none rounded-full border-2 border-blue-600 border-t-transparent" />
+            <span>Generating minutes from transcript...</span>
+          </div>
+          <MomSkeleton />
         </div>
       )}
 
       {status === 'Failed' && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 flex flex-wrap items-center justify-between gap-3">
-          <span>{failureReason || 'Failed to generate Minutes of Meeting'}</span>
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 flex flex-wrap items-center justify-between gap-3">
+          <span>{failureReason || 'Failed to generate minutes of meeting.'}</span>
           {isOrganizer && (
             <button
               type="button"
+              disabled={retrying}
               onClick={handleRetry}
-              className="min-h-[40px] rounded-xl bg-red-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+              className="btn-danger"
             >
-              Retry generation
+              {retrying ? 'Retrying...' : 'Retry generation'}
             </button>
           )}
         </div>
@@ -196,7 +233,7 @@ export default function MomPanel({
       {actionError && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+          className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
         >
           {actionError}
         </div>
@@ -205,33 +242,22 @@ export default function MomPanel({
       {momError && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+          className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
         >
           {momError}
         </div>
       )}
 
-      {savedNotice && (
-        <div
-          role="status"
-          className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-sm text-blue-800"
-        >
-          {savedNotice}
-        </div>
-      )}
-
       {status === 'Completed' && !noSpeechDetected && isParticipant && !mom?.isFinalized && (
         <p className="text-sm text-slate-600">
-          The minutes will be available once the organizer finalizes them.
+          Minutes will appear here once the organizer finalizes them.
         </p>
       )}
 
-      {status === 'Completed' && !noSpeechDetected && loadingMom && (
-        <p className="text-sm text-slate-500">Loading minutes...</p>
-      )}
+      {status === 'Completed' && !noSpeechDetected && loadingMom && <MomSkeleton />}
 
       {status === 'Completed' && !noSpeechDetected && mom && isOrganizer && !mom.isFinalized && draft && (
-        <form onSubmit={handleSave} className="space-y-5">
+        <form onSubmit={handleSave} className="space-y-6">
           <div>
             <label htmlFor="mom-summary" className="block text-sm font-medium text-slate-700">
               Summary
@@ -242,17 +268,17 @@ export default function MomPanel({
               required
               value={draft.summary}
               onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="input-field mt-1.5 min-h-[88px] py-2"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-700">Key Discussion Points</span>
+              <span className="text-sm font-medium text-slate-700">Key discussion points</span>
               <button
                 type="button"
                 onClick={() => addListItem('keyDiscussionPoints')}
-                className="min-h-[40px] px-2 text-xs font-medium text-blue-600 hover:underline"
+                className="btn-ghost text-xs text-blue-600 hover:text-blue-700"
               >
                 + Add point
               </button>
@@ -265,12 +291,12 @@ export default function MomPanel({
                     aria-label={`Discussion point ${idx + 1}`}
                     value={point}
                     onChange={(e) => updateListItem('keyDiscussionPoints', idx, e.target.value)}
-                    className="min-h-[40px] flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    className="input-field flex-1"
                   />
                   <button
                     type="button"
                     onClick={() => removeListItem('keyDiscussionPoints', idx)}
-                    className="min-h-[40px] rounded-xl border border-slate-300 px-3 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                    className="btn-secondary shrink-0 text-xs"
                   >
                     Remove
                   </button>
@@ -285,7 +311,7 @@ export default function MomPanel({
               <button
                 type="button"
                 onClick={() => addListItem('decisions')}
-                className="min-h-[40px] px-2 text-xs font-medium text-blue-600 hover:underline"
+                className="btn-ghost text-xs text-blue-600 hover:text-blue-700"
               >
                 + Add decision
               </button>
@@ -298,12 +324,12 @@ export default function MomPanel({
                     aria-label={`Decision ${idx + 1}`}
                     value={dec}
                     onChange={(e) => updateListItem('decisions', idx, e.target.value)}
-                    className="min-h-[40px] flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    className="input-field flex-1"
                   />
                   <button
                     type="button"
                     onClick={() => removeListItem('decisions', idx)}
-                    className="min-h-[40px] rounded-xl border border-slate-300 px-3 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                    className="btn-secondary shrink-0 text-xs"
                   >
                     Remove
                   </button>
@@ -314,18 +340,18 @@ export default function MomPanel({
 
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-700">Action Items</span>
+              <span className="text-sm font-medium text-slate-700">Action items</span>
               <button
                 type="button"
                 onClick={addActionItem}
-                className="min-h-[40px] px-2 text-xs font-medium text-blue-600 hover:underline"
+                className="btn-ghost text-xs text-blue-600 hover:text-blue-700"
               >
                 + Add action item
               </button>
             </div>
-            <div className="mt-2 space-y-3">
+            <div className="mt-2 divide-y divide-slate-200 border-t border-b border-slate-200">
               {draft.actionItems.map((item, idx) => (
-                <div key={item._id || idx} className="rounded-xl border border-slate-200 p-3 space-y-2">
+                <div key={item._id || idx} className="py-3 space-y-2">
                   <div className="grid gap-2 sm:grid-cols-3">
                     <input
                       type="text"
@@ -333,7 +359,7 @@ export default function MomPanel({
                       placeholder="Task description"
                       value={item.task}
                       onChange={(e) => updateActionItem(idx, 'task', e.target.value)}
-                      className="min-h-[40px] sm:col-span-2 rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      className="input-field sm:col-span-2"
                     />
                     <input
                       type="text"
@@ -341,7 +367,7 @@ export default function MomPanel({
                       placeholder="Due date (optional)"
                       value={item.dueDate}
                       onChange={(e) => updateActionItem(idx, 'dueDate', e.target.value)}
-                      className="min-h-[40px] rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      className="input-field"
                     />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -350,7 +376,7 @@ export default function MomPanel({
                         aria-label={`Action item owner ${idx + 1}`}
                         value={item.ownerUserId}
                         onChange={(e) => updateActionItem(idx, 'ownerUserId', e.target.value)}
-                        className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                        className="input-field w-auto"
                       >
                         <option value="">Unassigned</option>
                         {members.map((m) => (
@@ -360,45 +386,50 @@ export default function MomPanel({
                         ))}
                       </select>
                       {!item.ownerUserId && (
-                        <span className="rounded-full bg-slate-100 border border-slate-300 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                          No owner — cannot be marked Done
+                        <span className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                          Needs an owner to mark done
                         </span>
                       )}
                     </div>
                     <button
                       type="button"
                       onClick={() => removeActionItem(idx)}
-                      className="min-h-[40px] rounded-xl border border-slate-300 px-3 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                      className="btn-ghost text-xs text-slate-600"
                     >
                       Remove
                     </button>
                   </div>
                 </div>
               ))}
+              {draft.actionItems.length === 0 && (
+                <p className="py-3 text-sm text-slate-500">No action items.</p>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 pt-2">
             <button
               type="submit"
-              disabled={saving}
-              className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              disabled={saving || finalizing || regenerating}
+              className="btn-secondary"
             >
               {saving ? 'Saving...' : 'Save'}
             </button>
             <button
               type="button"
+              disabled={saving || finalizing || regenerating}
               onClick={() => setConfirmKind('finalize')}
-              className="min-h-[42px] rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              className="btn-primary"
             >
-              Finalize
+              {finalizing ? 'Finalizing...' : 'Finalize'}
             </button>
             <button
               type="button"
+              disabled={saving || finalizing || regenerating}
               onClick={() => setConfirmKind('regenerate')}
-              className="min-h-[42px] rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="btn-ghost"
             >
-              Regenerate
+              {regenerating ? 'Regenerating...' : 'Regenerate'}
             </button>
           </div>
         </form>
@@ -409,22 +440,18 @@ export default function MomPanel({
         mom &&
         (mom.isFinalized || !isOrganizer) &&
         (!isParticipant || mom.isFinalized) && (
-          <div className="space-y-5">
+          <div className="space-y-6">
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Summary
-              </h3>
+              <h3 className="text-xs font-medium text-slate-500">Summary</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-800">{mom.summary}</p>
             </div>
 
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Key Discussion Points
-              </h3>
+              <h3 className="text-xs font-medium text-slate-500">Key discussion points</h3>
               {mom.keyDiscussionPoints.length === 0 ? (
                 <p className="mt-1 text-sm text-slate-500">None recorded.</p>
               ) : (
-                <ul className="mt-1.5 list-disc list-inside space-y-1 text-sm text-slate-800">
+                <ul className="mt-1.5 list-disc list-inside space-y-1.5 text-sm text-slate-800">
                   {mom.keyDiscussionPoints.map((pt, idx) => (
                     <li key={idx}>{pt}</li>
                   ))}
@@ -433,13 +460,11 @@ export default function MomPanel({
             </div>
 
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Decisions
-              </h3>
+              <h3 className="text-xs font-medium text-slate-500">Decisions</h3>
               {mom.decisions.length === 0 ? (
                 <p className="mt-1 text-sm text-slate-500">None recorded.</p>
               ) : (
-                <ul className="mt-1.5 list-disc list-inside space-y-1 text-sm text-slate-800">
+                <ul className="mt-1.5 list-disc list-inside space-y-1.5 text-sm text-slate-800">
                   {mom.decisions.map((dec, idx) => (
                     <li key={idx}>{dec}</li>
                   ))}
@@ -448,22 +473,20 @@ export default function MomPanel({
             </div>
 
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Action Items
-              </h3>
+              <h3 className="text-xs font-medium text-slate-500">Action items</h3>
               {mom.actionItems.length === 0 ? (
                 <p className="mt-1 text-sm text-slate-500">No action items.</p>
               ) : (
-                <div className="mt-2 space-y-2.5">
+                <div className="mt-2 divide-y divide-slate-200 border-t border-b border-slate-200">
                   {mom.actionItems.map((item) => {
                     const isOwner =
                       mom.isFinalized && item.ownerUserId && item.ownerUserId === user._id;
                     return (
                       <div
                         key={item._id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                        className="flex items-center justify-between gap-3 py-3 text-sm"
                       >
-                        <div>
+                        <div className="min-w-0">
                           <p
                             className={
                               item.completed ? 'line-through text-slate-400' : 'text-slate-900'
@@ -471,20 +494,20 @@ export default function MomPanel({
                           >
                             {item.task}
                           </p>
-                          <p className="text-xs text-slate-500">
-                            Owner: {item.owner || 'Unassigned'}
-                            {item.dueDate ? ` · Due: ${item.dueDate}` : ''}
+                          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                            {item.owner || 'Unassigned'}
+                            {item.dueDate ? ` · Due ${item.dueDate}` : ''}
                             {item.completed ? ' · Done' : ''}
                           </p>
                         </div>
 
                         {isOwner && (
-                          <label className="min-h-[40px] inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                          <label className="min-h-[36px] shrink-0 inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={Boolean(item.completed)}
                               onChange={() => handleToggleDone(item)}
-                              className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500"
+                              className="h-4 w-4 rounded accent-blue-600 focus:ring-blue-600"
                             />
                             Done
                           </label>

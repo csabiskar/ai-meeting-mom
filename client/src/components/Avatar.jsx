@@ -1,12 +1,12 @@
 const AVATAR_COLORS = [
-  'bg-blue-600 text-white',
-  'bg-sky-600 text-white',
-  'bg-indigo-600 text-white',
-  'bg-cyan-700 text-white',
+  'bg-blue-700 text-white',
   'bg-slate-700 text-white',
-  'bg-teal-600 text-white',
-  'bg-violet-600 text-white',
-  'bg-rose-600 text-white',
+  'bg-blue-600 text-white',
+  'bg-slate-600 text-white',
+  'bg-emerald-700 text-white',
+  'bg-amber-700 text-white',
+  'bg-slate-800 text-white',
+  'bg-blue-800 text-white',
 ];
 
 function hashName(name) {
@@ -28,22 +28,22 @@ function getInitials(name) {
 }
 
 const SIZE_CLASSES = {
-  xs: 'h-7 w-7 text-xs',
+  xs: 'h-6 w-6 text-[11px]',
   sm: 'h-8 w-8 text-xs',
   md: 'h-10 w-10 text-sm',
-  lg: 'h-14 w-14 text-lg',
-  xl: 'h-20 w-20 text-2xl',
+  lg: 'h-12 w-12 text-base',
+  xl: 'h-16 w-16 text-xl',
 };
 
 export default function Avatar({ name, size = 'md', neutral = false, className = '' }) {
   const colorClass = neutral
-    ? 'bg-slate-600 text-slate-100'
+    ? 'bg-neutral-700 text-neutral-100'
     : AVATAR_COLORS[hashName(name || '?') % AVATAR_COLORS.length];
 
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold select-none ${
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-medium select-none ${
         SIZE_CLASSES[size] || SIZE_CLASSES.md
       } ${colorClass} ${className}`}
     >

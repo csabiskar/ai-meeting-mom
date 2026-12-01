@@ -23,11 +23,11 @@ export default function Navbar() {
   return (
     <nav className="border-b border-slate-200 bg-white">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex h-16 items-center justify-between gap-4">
+        <div className="flex h-14 items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link
               to="/"
-              className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             >
               <LogoMark />
             </Link>
@@ -39,7 +39,7 @@ export default function Navbar() {
                   <Link
                     key={link.to}
                     to={link.to}
-                    className={`min-h-[40px] inline-flex items-center rounded-xl px-3.5 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    className={`inline-flex min-h-[36px] items-center rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                       active
                         ? 'bg-blue-50 text-blue-700'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -59,10 +59,12 @@ export default function Navbar() {
               aria-expanded={userMenuOpen}
               aria-label="Account menu"
               title="Account menu"
-              className="min-h-[40px] inline-flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-3 text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-sm transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             >
-              <Avatar name={user.name} size="sm" />
-              <span className="font-medium text-slate-800">{user.name}</span>
+              <Avatar name={user.name} size="xs" />
+              <span className="max-w-[140px] truncate font-medium text-slate-800" title={user.name}>
+                {user.name}
+              </span>
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-600">
                 {user.role}
               </span>
@@ -70,18 +72,20 @@ export default function Navbar() {
             </button>
 
             {userMenuOpen && (
-              <div className="absolute right-0 mt-2 w-52 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg z-30">
-                <div className="px-3 py-2 border-b border-slate-100">
-                  <p className="text-sm font-medium text-slate-900 truncate">{user.name}</p>
+              <div className="absolute right-0 mt-1.5 w-48 rounded-lg border border-slate-200 bg-white p-1.5 shadow-md z-30">
+                <div className="px-2.5 py-2 border-b border-slate-100">
+                  <p className="text-sm font-medium text-slate-900 truncate" title={user.name}>
+                    {user.name}
+                  </p>
                   <p className="text-xs text-slate-500 capitalize">{user.role}</p>
                 </div>
                 <button
                   type="button"
                   onClick={logout}
-                  className="mt-1 flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="btn-ghost mt-1 w-full justify-start"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
-                  Logout
+                  Log out
                 </button>
               </div>
             )}
@@ -93,7 +97,7 @@ export default function Navbar() {
             aria-expanded={mobileOpen}
             aria-label="Toggle navigation"
             title="Toggle navigation"
-            className="sm:hidden inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="sm:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -107,7 +111,7 @@ export default function Navbar() {
                   key={link.to}
                   to={link.to}
                   onClick={() => setMobileOpen(false)}
-                  className={`min-h-[40px] flex items-center rounded-xl px-3 py-2 text-sm font-medium ${
+                  className={`min-h-[40px] flex items-center rounded-lg px-3 py-2 text-sm font-medium ${
                     location.pathname === link.to
                       ? 'bg-blue-50 text-blue-700'
                       : 'text-slate-700 hover:bg-slate-100'
@@ -125,13 +129,9 @@ export default function Navbar() {
                   <p className="text-xs capitalize text-slate-500">{user.role}</p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={logout}
-                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-              >
+              <button type="button" onClick={logout} className="btn-secondary">
                 <LogOut className="h-4 w-4" aria-hidden="true" />
-                Logout
+                Log out
               </button>
             </div>
           </div>

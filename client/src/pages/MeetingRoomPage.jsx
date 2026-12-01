@@ -40,6 +40,8 @@ export default function MeetingRoomPage() {
   const [sttError, setSttError] = useState(null);
   const [meetingError, setMeetingError] = useState('');
   const [micChecked, setMicChecked] = useState(false);
+  const [checkingMic, setCheckingMic] = useState(false);
+  const [starting, setStarting] = useState(false);
 
   const emitVolatileRef = useRef(null);
   const { activeSpeaker, notifySpeech } = useActiveSpeaker();
@@ -111,6 +113,7 @@ export default function MeetingRoomPage() {
     handlers: {
       'meeting:state': (state) => {
         setStatus(state.status);
+        setStarting(false);
         setSpeakerMap(state.speakerMap || {});
         setSegments(state.segments || []);
         setPartials({});
@@ -130,6 +133,7 @@ export default function MeetingRoomPage() {
       },
       'meeting:status': (payload) => {
         setStatus(payload.status);
+        setStarting(false);
         if (payload.startedAt) setStartedAt(payload.startedAt);
         if (payload.endedAt) setEndedAt(payload.endedAt);
         if (payload.status !== 'Live') {
@@ -182,6 +186,7 @@ export default function MeetingRoomPage() {
         setSttError(payload || { message: 'Transcription stream failed', recoverable: true });
       },
       'meeting:error': ({ message }) => {
+        setStarting(false);
         setMeetingError(message || 'Meeting error');
         if (statusRef.current !== 'Live') {
           stopCapture();
@@ -193,22 +198,31 @@ export default function MeetingRoomPage() {
   emitVolatileRef.current = emitVolatile;
 
   async function handleCheckMic() {
+    setCheckingMic(true);
     clearMicError();
-    const ok = await startCapture();
-    if (ok) {
-      stopCapture();
-      setMicChecked(true);
-    } else {
-      setMicChecked(false);
+    try {
+      const ok = await startCapture();
+      if (ok) {
+        stopCapture();
+        setMicChecked(true);
+      } else {
+        setMicChecked(false);
+      }
+    } finally {
+      setCheckingMic(false);
     }
   }
 
   async function handleStartMeeting() {
+    setStarting(true);
     clearMicError();
     setMeetingError('');
     setSttError(null);
     const granted = await startCapture();
-    if (!granted) return;
+    if (!granted) {
+      setStarting(false);
+      return;
+    }
     emit('meeting:start', { meetingId });
   }
 
@@ -238,7 +252,9 @@ export default function MeetingRoomPage() {
     return (
       <div className="min-h-screen bg-slate-50">
         <Navbar />
-        <div className="mx-auto max-w-6xl p-6 text-sm text-slate-600">Loading meeting room...</div>
+        <div className="mx-auto max-w-6xl p-4 sm:p-6 text-sm text-slate-600">
+          Loading meeting room...
+        </div>
       </div>
     );
   }
@@ -247,10 +263,10 @@ export default function MeetingRoomPage() {
     return (
       <div className="min-h-screen bg-slate-50">
         <Navbar />
-        <div className="mx-auto max-w-3xl p-6 space-y-4">
+        <div className="mx-auto max-w-3xl p-4 sm:p-6 space-y-4">
           <div
             role="alert"
-            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
           >
             {loadError}
           </div>
@@ -272,6 +288,8 @@ export default function MeetingRoomPage() {
         isOrganizer={isOrganizer}
         connectionState={connectionState}
         micChecked={micChecked}
+        checkingMic={checkingMic}
+        starting={starting}
         micError={micError}
         meetingError={meetingError}
         onCheckMic={handleCheckMic}
